@@ -32,17 +32,23 @@ pressure *p* of a fluid such as air or water change over time:
 
 $$\frac{\partial \mathbf{u}}{\partial t} = -(\mathbf{u}\cdot\nabla)\mathbf{u} \;-\; \frac{1}{\rho}\nabla p \;+\; \nu\nabla^2\mathbf{u} \;+\; \mathbf{f}, \qquad \nabla\cdot\mathbf{u} = 0$$
 
-Each term is handled by its own step, following Stam's "Stable Fluids" method. Every step is a GPU shader pass that
-updates all grid cells in parallel:
+Each part of the equations is handled by its own step, following Stam's "Stable Fluids" method. Every step is a
+GPU shader pass that updates all grid cells in parallel:
 
-| Component | Term | What it means physically | How it is computed |
-|---|---|---|---|
-| **Advection** | −(**u**·∇)**u** | The flow carries itself, and any dye, along with it | Trace each cell backwards along the velocity and sample there (semi-Lagrangian). The optional **MacCormack** correction adds a backward pass to cancel most of the error, making it 2nd-order accurate |
-| **Viscosity (diffusion)** | ν∇²**u** | Internal friction smooths out velocity differences; honey is more viscous than air | Explicit diffusion with ν = UD/Re, split into sub-steps for stability. Used in wind-tunnel mode |
-| **Pressure and incompressibility** | −∇p/ρ and ∇·**u** = 0 | Fluid can't be squeezed: what flows into a region must flow out | Compute the divergence, solve the pressure Poisson equation with 60 Jacobi iterations, then subtract the pressure gradient (**projection**) |
-| **External forces** | **f** | Anything pushing the fluid, such as a fan, wind or your mouse | Mouse strokes add velocity "splats" (Playground); the wind tunnel applies uniform inflow |
-| **Vorticity confinement** | added term | Restores small swirls that numerical smoothing would erase | Playground only. Switched off in the wind tunnel so measurements stay physical |
-| **Boundary conditions** | (domain edges) | How the fluid meets walls and openings | Inflow on the left, outflow (p = 0) on the right, free-slip channel walls, and no-slip (zero velocity) on obstacle surfaces |
+- **Advection:** the flow carries itself, and any dye, along with it. Each cell is traced backwards along the velocity
+  and sampled there (semi-Lagrangian); the optional **MacCormack** correction adds a backward pass that cancels most
+  of the error, making it 2nd-order accurate.
+- **Viscosity (diffusion):** internal friction smooths out velocity differences; honey is more viscous than air.
+  Computed as explicit diffusion with ν = UD/Re, split into sub-steps for stability (wind-tunnel mode).
+- **Pressure and incompressibility:** fluid can't be squeezed, so whatever flows into a region must flow out. The
+  divergence is computed, the pressure Poisson equation is solved with 60 Jacobi iterations, and the pressure
+  gradient is subtracted from the velocity (**projection**).
+- **External forces:** anything pushing the fluid, such as a fan, wind or your mouse. Mouse strokes add velocity
+  "splats" in Playground; the wind tunnel applies a uniform inflow.
+- **Vorticity confinement:** restores small swirls that numerical smoothing would erase. Used in Playground only, and
+  switched off in the wind tunnel so measurements stay physical.
+- **Boundary conditions:** how the fluid meets walls and openings: inflow on the left, outflow (p = 0) on the right,
+  free-slip channel walls, and no-slip (zero velocity) on obstacle surfaces.
 
 The order within one time step is: advection → viscosity → divergence → pressure solve → projection → boundary
 conditions → dye advection. That is about 75 GPU passes per step.
