@@ -18,37 +18,133 @@
 <body>
     <div class="main-container">
         <header>
-            <h1>🚀🚀 CSCI 596 Project: Real-Time Fluid Simulation using Navier-Stokes Algorithm</h1>
-            <p>Explore the beauty of physics-driven fluid animations in real-time.</p>
-            <p>To see the visualization <b>please hold the cursor and hover over on the canvas</b> present.</p>
+            <h1>Interactive Fluid Simulation</h1>
+            <p>Explore the beauty of physics-driven fluid animations in real time.</p>
         </header>
         <main>
-            <canvas id="simulationCanvas"></canvas>
+            <div class="sim-column">
+                <div class="canvas-wrap">
+                    <canvas id="simulationCanvas"></canvas>
+                    <div id="probeMarker" class="probe-marker" title="Velocity probe" style="display:none"></div>
+                    <div id="legend" class="legend" style="display:none">
+                        <div id="legendTitle" class="legend-title"></div>
+                        <canvas id="legendBar" width="200" height="10"></canvas>
+                        <div class="legend-ticks"><span id="legendMin"></span><span id="legendMid"></span><span id="legendMax"></span></div>
+                    </div>
+                </div>
+
+                <section class="analysis tunnel-only" style="display:none">
+                    <div class="analysis-card">
+                        <h3>Vortex shedding</h3>
+                        <table class="stats">
+                            <tr><th>Time</th><td id="statTime"></td></tr>
+                            <tr><th>Re</th><td id="statRe"></td></tr>
+                            <tr><th>Frequency f</th><td id="statF"></td></tr>
+                            <tr><th>St = fD/U</th><td id="statSt"></td></tr>
+                            <tr><th>Roshko St</th><td id="statRef"></td></tr>
+                            <tr><th>Status</th><td id="statStatus"></td></tr>
+                            <tr><th>Grid</th><td id="statGrid"></td></tr>
+                        </table>
+                        <canvas id="probeChart" class="chart" width="520" height="120"></canvas>
+                    </div>
+                    <div class="analysis-card">
+                        <h3>Validation</h3>
+                        <button id="sweepButton">Run Re sweep (St vs Re)</button>
+                        <canvas id="resultsChart" class="chart" width="520" height="220"></canvas>
+                        <table class="results">
+                            <thead><tr><th>Re</th><th>Scheme</th><th>St</th><th>Roshko</th><th>Error</th></tr></thead>
+                            <tbody id="resultsBody"></tbody>
+                        </table>
+                        <button id="csvButton">Download results (CSV)</button>
+                    </div>
+                </section>
+            </div>
             <aside class="control-panel">
+                <!-- autocomplete="off" stops the browser restoring old control values on reload -->
+                <form autocomplete="off" onsubmit="return false">
                 <h2>Controls</h2>
-                <label for="densityControl">Density Dissipation</label>
-                <input type="range" id="densityControl" min="0" max="4" step="0.1" value="1"
-                    onchange="changeDensityControl()">
-                <label for="velocityControl">Velocity Dissipation</label>
-                <input type="range" id="velocityControl" min="0" max="4" step="0.1" value="0.2"
-                    onchange="changeVelocityControl()">
-                <label for="pressureControl">Pressure</label>
-                <input type="range" id="pressureControl" min="0" max="1" step="0.05" value="0.8"
-                    onchange="changePressureControl()">
-                <label for="vorticityControl">Vorticity</label>
-                <input type="range" id="vorticityControl" min="0" max="50" step="0.05" value="30"
-                    onchange="changeVorticityControl()">
-                <label for="splatRadiusControl">Splat Radius</label>
-                <input type="range" id="splatRadiusControl" min="0" max="1" step="0.01" value="0.25"
-                    onchange="changeSplatRadiusControl()">
-                <button id="resetButton" onclick="resetValues()">Reset Simulation</button>
+
+                <section>
+                    <label for="modeSelect">Mode</label>
+                    <select id="modeSelect">
+                        <option value="playground">Playground (free fluid)</option>
+                        <option value="tunnel">Wind tunnel (flow past obstacle)</option>
+                    </select>
+
+                    <label for="viewSelect">Visualize</label>
+                    <select id="viewSelect">
+                        <option value="dye">Dye</option>
+                        <option value="vorticity">Vorticity</option>
+                        <option value="speed">Speed</option>
+                        <option value="pressure">Pressure</option>
+                    </select>
+                    <div class="checks">
+                        <label><input type="checkbox" id="arrowsToggle"> Velocity arrows</label>
+                        <label><input type="checkbox" id="particlesToggle"> Tracer particles</label>
+                    </div>
+                    <label for="rangeControl">Colour range <span id="rangeValue" class="value"></span></label>
+                    <input type="range" id="rangeControl" min="-3" max="3" step="0.25" value="0">
+                </section>
+
+                <section class="playground-only">
+                    <label for="densityControl">Density Dissipation</label>
+                    <input type="range" id="densityControl" min="0" max="4" step="0.1" value="1"
+                        onchange="changeDensityControl()">
+                    <label for="velocityControl">Velocity Dissipation</label>
+                    <input type="range" id="velocityControl" min="0" max="4" step="0.1" value="0.2"
+                        onchange="changeVelocityControl()">
+                    <label for="pressureControl">Pressure</label>
+                    <input type="range" id="pressureControl" min="0" max="1" step="0.05" value="0.8"
+                        onchange="changePressureControl()">
+                    <label for="vorticityControl">Vorticity</label>
+                    <input type="range" id="vorticityControl" min="0" max="50" step="0.05" value="30"
+                        onchange="changeVorticityControl()">
+                    <label for="splatRadiusControl">Splat Radius</label>
+                    <input type="range" id="splatRadiusControl" min="0" max="1" step="0.01" value="0.25"
+                        onchange="changeSplatRadiusControl()">
+                    <button id="resetButton" onclick="resetValues()">Reset Simulation</button>
+                </section>
+
+                <section class="tunnel-only" style="display:none">
+                    <label>Obstacle</label>
+                    <div class="shape-grid" role="radiogroup" aria-label="Obstacle shape">
+                        <button type="button" class="shape-tile" data-shape="circle" title="Cylinder"><svg viewBox="0 0 40 30" width="40" height="30"><circle cx="20" cy="14" r="8" fill="#b5bbc4"/></svg><span>Cylinder</span></button>
+                        <button type="button" class="shape-tile" data-shape="square" title="Square"><svg viewBox="0 0 40 30" width="40" height="30"><rect x="12" y="6" width="16" height="16" rx="2" fill="#b5bbc4"/></svg><span>Square</span></button>
+                        <button type="button" class="shape-tile" data-shape="plate" title="Plate"><svg viewBox="0 0 40 30" width="40" height="30"><rect x="17.5" y="3" width="5" height="22" rx="1.5" fill="#b5bbc4"/></svg><span>Plate</span></button>
+                        <button type="button" class="shape-tile" data-shape="airfoil" title="Aerofoil"><svg viewBox="0 0 40 30" width="40" height="30"><path d="M5 14 C8 8.5 18 9 35 14 C18 19 8 19.5 5 14Z" fill="#b5bbc4"/></svg><span>Aerofoil</span></button>
+                        <button type="button" class="shape-tile" data-shape="ellipse" title="Ellipse"><svg viewBox="0 0 40 30" width="40" height="30"><ellipse cx="20" cy="14" rx="13" ry="5" fill="#b5bbc4"/></svg><span>Ellipse</span></button>
+                        <button type="button" class="shape-tile" data-shape="triangle" title="Wedge"><svg viewBox="0 0 40 30" width="40" height="30"><polygon points="11,14 29,4 29,24" fill="#b5bbc4"/></svg><span>Wedge</span></button>
+                        <button type="button" class="shape-tile" data-shape="tandem" title="Tandem"><svg viewBox="0 0 40 30" width="40" height="30"><circle cx="11" cy="14" r="5.5" fill="#b5bbc4"/><circle cx="29" cy="14" r="5.5" fill="#b5bbc4"/></svg><span>Tandem</span></button>
+                        <button type="button" class="shape-tile" data-shape="none" title="Draw"><svg viewBox="0 0 40 30" width="40" height="30"><path d="M9 23 L25 7 L30 12 L14 28 Z" fill="none" stroke="#c9ced6" stroke-width="2" stroke-linejoin="round"/><path d="M9 23 L7 29 L14 28" fill="#c9ced6"/></svg><span>Draw</span></button>
+                    </div>
+                    <p class="hint">Drag the obstacle to move it · Shift-drag to draw walls · Shift+Alt-drag to erase</p>
+                    <label for="sizeControl">Size <span id="sizeValue" class="value"></span></label>
+                    <input type="range" id="sizeControl" min="0.5" max="1.8" step="0.1" value="1">
+                    <div id="angleRow">
+                        <label for="angleControl">Angle of attack <span id="angleValue" class="value"></span></label>
+                        <input type="range" id="angleControl" min="-30" max="30" step="1" value="0">
+                    </div>
+                    <label for="reControl">Reynolds number Re = UD/ν <span id="reValue" class="value"></span></label>
+                    <input type="range" id="reControl" min="40" max="400" step="5" value="100">
+                    <label for="schemeSelect">Advection scheme</label>
+                    <select id="schemeSelect">
+                        <option value="maccormack">MacCormack (2nd order)</option>
+                        <option value="semi-lagrangian">Semi-Lagrangian (1st order)</option>
+                    </select>
+                    <label for="speedControl">Steps per frame <span id="speedValue" class="value"></span></label>
+                    <input type="range" id="speedControl" min="1" max="8" step="1" value="2">
+                    <button id="resetFlowButton">Restart flow</button>
+
+                </section>
+                </form>
             </aside>
         </main>
         <footer>
-            <p>Built using WebGL</p>
+            <p>Built with <span>&hearts;</span> using WebGL · based on <a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation">WebGL-Fluid-Simulation</a> (MIT)</p>
         </footer>
     </div>
     <script src="./src/js/script.js"></script>
+    <script src="./src/js/flowlab.js"></script>
 </body>
 
 </html>
