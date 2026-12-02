@@ -26,13 +26,26 @@ choices limit that accuracy.
   <img src="asset/flowlab/full_ui.png" alt="The app in wind-tunnel mode: simulation, controls, vortex-shedding and validation panels" width="800">
 </p>
 
-## How the solver works
-Each time step runs as a sequence of GPU shader passes over a grid (every cell is updated in parallel):
+## Key Components of the Navier–Stokes Algorithm
+The simulation solves the incompressible Navier–Stokes equations, which describe how the velocity **u** and
+pressure *p* of a fluid such as air or water change over time:
 
-1. **Advection:** velocity and dye are carried along the flow (semi-Lagrangian or MacCormack).
-2. **Viscosity:** velocity is diffused with ν = UD/Re in wind-tunnel mode.
-3. **Pressure projection:** a Jacobi solve of the pressure Poisson equation makes the flow divergence-free (incompressible).
-4. **Boundary conditions:** inflow, outflow, channel walls and no-slip obstacle surfaces.
+$$\frac{\partial \mathbf{u}}{\partial t} = -(\mathbf{u}\cdot\nabla)\mathbf{u} \;-\; \frac{1}{\rho}\nabla p \;+\; \nu\nabla^2\mathbf{u} \;+\; \mathbf{f}, \qquad \nabla\cdot\mathbf{u} = 0$$
+
+Each term is handled by its own step, following Stam's "Stable Fluids" method. Every step is a GPU shader pass that
+updates all grid cells in parallel:
+
+| Component | Term | What it means physically | How it is computed |
+|---|---|---|---|
+| **Advection** | −(**u**·∇)**u** | The flow carries itself, and any dye, along with it | Trace each cell backwards along the velocity and sample there (semi-Lagrangian). The optional **MacCormack** correction adds a backward pass to cancel most of the error, making it 2nd-order accurate |
+| **Viscosity (diffusion)** | ν∇²**u** | Internal friction smooths out velocity differences; honey is more viscous than air | Explicit diffusion with ν = UD/Re, split into sub-steps for stability. Used in wind-tunnel mode |
+| **Pressure and incompressibility** | −∇p/ρ and ∇·**u** = 0 | Fluid can't be squeezed: what flows into a region must flow out | Compute the divergence, solve the pressure Poisson equation with 60 Jacobi iterations, then subtract the pressure gradient (**projection**) |
+| **External forces** | **f** | Anything pushing the fluid, such as a fan, wind or your mouse | Mouse strokes add velocity "splats" (Playground); the wind tunnel applies uniform inflow |
+| **Vorticity confinement** | added term | Restores small swirls that numerical smoothing would erase | Playground only. Switched off in the wind tunnel so measurements stay physical |
+| **Boundary conditions** | (domain edges) | How the fluid meets walls and openings | Inflow on the left, outflow (p = 0) on the right, free-slip channel walls, and no-slip (zero velocity) on obstacle surfaces |
+
+The order within one time step is: advection → viscosity → divergence → pressure solve → projection → boundary
+conditions → dye advection. That is about 75 GPU passes per step.
 
 ## Features
 | Feature | Details |
@@ -93,6 +106,18 @@ periods after a settling time of 40 D/U. Raw data are in [`results/strouhal_swee
 
 **Reproducing the results.** Click **Run Re sweep** in the app and export the CSV, or run it headlessly with
 `node tools/run_sweep.mjs` (see the header of that file), then run `python3 tools/plot_sweep.py`.
+
+## Applications
+Real-time Navier–Stokes solvers like this one are used wherever fast, interactive fluid behaviour matters:
+
+- **Engineering and aerodynamics:** quick "what-if" checks of flow around buildings, bridges, vehicles and wings, such
+  as wind loads, vortex-induced vibration (the same shedding measured here) and early design exploration before costly CFD runs.
+- **Education:** an interactive way to see core fluid-mechanics ideas: Reynolds number, boundary layers, vortex streets,
+  stagnation points, lift and suction.
+- **Weather and environment:** visualizing wind fields, smoke and pollutant dispersion, and simple atmospheric flows.
+- **Medicine and biology:** illustrating blood flow past obstructions and around devices, and mixing in microfluidic channels.
+- **Games, film and VR:** smoke, fire, water and other visual effects that have to run at interactive frame rates.
+- **Scientific visualization:** testing visualization techniques (colour maps, glyphs, particle tracing) on live simulation data.
 
 ## References
 - A. Roshko, *On the development of turbulent wakes from vortex streets*, NACA Report 1191 (1954).
