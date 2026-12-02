@@ -61,8 +61,6 @@ function resetValues(){
 
 // Function to resize the canvas based on the current client dimensions
 function resizeCanvas () {
-    console.log("e"); // Log an event to the console (for debugging purposes).
-
     // Calculate scaled dimensions for the canvas using the device's pixel ratio.
     let scaledWidth = scaleByPixelRatio(canvas.clientWidth);
     let scaledHeight = scaleByPixelRatio(canvas.clientHeight);
@@ -1196,18 +1194,27 @@ multipleSplats(parseInt(Math.random() * 20) + 5);
 
 let lastUpdateTime = Date.now();
 let colorUpdateTimer = 0.0;
-update();
+
+// Hooks that let extension modules (src/js/flowlab.js) replace the solver step,
+// the renderer and the resize handler without touching the original pipeline.
+// When a hook is null the original playground behaviour is used.
+const simHooks = { step: null, render: null, resize: null };
+
+// Start the loop once every script on the page has loaded, so extension
+// modules can install their hooks before the first frame is drawn.
+window.addEventListener('load', update);
 
 function update () {
+    // Schedule the next frame first, so an error in one frame can't stop the loop for good.
+    requestAnimationFrame(update);
     const dt = calcDeltaTime();
     if (resizeCanvas())
-        initFramebuffers();
+        (simHooks.resize || initFramebuffers)();
     updateColors(dt);
     applyInputs();
     if (!config.PAUSED)
-        step(dt);
-    render(null);
-    requestAnimationFrame(update);
+        (simHooks.step || step)(dt);
+    (simHooks.render || render)(null);
 }
 
 
