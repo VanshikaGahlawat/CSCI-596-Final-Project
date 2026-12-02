@@ -74,7 +74,7 @@ periods after a settling time of 40 D/U. Raw data are in [`results/strouhal_swee
 | 150 | 0.175 | 0.159 | 0.182 | −3.7 % | −12.9 % |
 | 200 | 0.182 | 0.163 | 0.190* | −4.1 % | −13.8 % |
 
-\* Roshko's laminar fit is stated for 50 < Re < 150, so the Re = 200 value is extrapolated.
+\* Roshko's correlation is fitted over 50 ≤ Re < 200, so Re = 200 is at the edge of its range. Regular (laminar) vortex streets occur for Re ≈ 40–150.
 
 **What this shows**
 - With 2nd-order MacCormack advection, the solver reproduces the measured St(Re) trend to within about 5 % across the

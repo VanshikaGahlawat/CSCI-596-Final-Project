@@ -8,8 +8,7 @@ import numpy as np
 rows = list(csv.DictReader(open("results/strouhal_sweep.csv")))
 fig, ax = plt.subplots(figsize=(6.4, 4.0), dpi=150)
 re = np.linspace(50, 200, 200)
-ax.plot(re[re <= 150], 0.212 - 4.5 / re[re <= 150], "k-", lw=1.5, label="Roshko (1954), experiment")
-ax.plot(re[re >= 150], 0.212 - 4.5 / re[re >= 150], "k--", lw=1, label="Roshko fit, extrapolated")
+ax.plot(re, 0.212 - 4.5 / re, "k-", lw=1.5, label="Roshko (1954), experiment")   # fitted for 50 <= Re < 200
 for scheme, color, marker, label in [("maccormack", "#1f77b4", "o", "MacCormack (this work)"),
                                      ("semi-lagrangian", "#d62728", "s", "semi-Lagrangian (original scheme)")]:
     rr = [r for r in rows if r["scheme"] == scheme]

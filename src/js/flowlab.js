@@ -798,7 +798,7 @@ const FlowLab = (() => {
         return { f, St: f * lab.D / lab.U, periods: crossings.length - 1, rms };
     }
 
-    const roshko = Re => 0.212 - 4.5 / Re;   // Roshko (1954), 50 < Re < 150
+    const roshko = Re => 0.212 - 4.5 / Re;   // Roshko (1954), fitted for 50 <= Re < 200
 
     // ---------------------------------------------------------- Re sweep
 
